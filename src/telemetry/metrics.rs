@@ -1,12 +1,13 @@
+use crate::CachePadded;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[derive(Debug, Default)]
 pub struct Metrics {
-    submitted: AtomicU64,
-    completed: AtomicU64,
-    rejected: AtomicU64,
-    cache_hits: AtomicU64,
-    cache_misses: AtomicU64,
+    submitted: CachePadded<AtomicU64>,
+    completed: CachePadded<AtomicU64>,
+    rejected: CachePadded<AtomicU64>,
+    cache_hits: CachePadded<AtomicU64>,
+    cache_misses: CachePadded<AtomicU64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,11 +22,11 @@ pub struct MetricsSnapshot {
 impl Metrics {
     pub const fn new() -> Self {
         Self {
-            submitted: AtomicU64::new(0),
-            completed: AtomicU64::new(0),
-            rejected: AtomicU64::new(0),
-            cache_hits: AtomicU64::new(0),
-            cache_misses: AtomicU64::new(0),
+            submitted: CachePadded::new(AtomicU64::new(0)),
+            completed: CachePadded::new(AtomicU64::new(0)),
+            rejected: CachePadded::new(AtomicU64::new(0)),
+            cache_hits: CachePadded::new(AtomicU64::new(0)),
+            cache_misses: CachePadded::new(AtomicU64::new(0)),
         }
     }
 
@@ -161,5 +162,21 @@ mod tests {
 
         assert_eq!(snapshot.submitted, 800);
         assert_eq!(snapshot.completed, 800);
+    }
+
+    #[test]
+    fn counters_occupy_distinct_cache_lines() {
+        let metrics = Metrics::new();
+        let addrs = [
+            (&metrics.submitted as *const CachePadded<AtomicU64>) as usize,
+            (&metrics.completed as *const CachePadded<AtomicU64>) as usize,
+            (&metrics.rejected as *const CachePadded<AtomicU64>) as usize,
+            (&metrics.cache_hits as *const CachePadded<AtomicU64>) as usize,
+            (&metrics.cache_misses as *const CachePadded<AtomicU64>) as usize,
+        ];
+        for pair in addrs.windows(2) {
+            assert_eq!(pair[0] % 64, 0);
+            assert!(pair[0].abs_diff(pair[1]) >= 64);
+        }
     }
 }

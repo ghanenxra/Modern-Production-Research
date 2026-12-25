@@ -1,3 +1,4 @@
+use crate::CachePadded;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
@@ -9,8 +10,8 @@ pub struct BoundedExecutor {
     limit: usize,
     state: Mutex<RuntimeState>,
     available: Condvar,
-    submitted: AtomicU64,
-    completed: AtomicU64,
+    submitted: CachePadded<AtomicU64>,
+    completed: CachePadded<AtomicU64>,
 }
 
 impl BoundedExecutor {
@@ -21,8 +22,8 @@ impl BoundedExecutor {
             limit,
             state: Mutex::new(RuntimeState { active: 0 }),
             available: Condvar::new(),
-            submitted: AtomicU64::new(0),
-            completed: AtomicU64::new(0),
+            submitted: CachePadded::new(AtomicU64::new(0)),
+            completed: CachePadded::new(AtomicU64::new(0)),
         }
     }
 

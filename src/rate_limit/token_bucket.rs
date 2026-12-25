@@ -1,11 +1,12 @@
+use crate::CachePadded;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub struct TokenBucket {
     capacity: u64,
     refill_rate: u64,
-    tokens: AtomicU64,
-    last_updated: AtomicU64,
+    tokens: CachePadded<AtomicU64>,
+    last_updated: CachePadded<AtomicU64>,
 }
 
 impl TokenBucket {
@@ -15,8 +16,8 @@ impl TokenBucket {
         Self {
             capacity,
             refill_rate,
-            tokens: AtomicU64::new(capacity),
-            last_updated: AtomicU64::new(now),
+            tokens: CachePadded::new(AtomicU64::new(capacity)),
+            last_updated: CachePadded::new(AtomicU64::new(now)),
         }
     }
 

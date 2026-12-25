@@ -1,11 +1,12 @@
+use mpr_performance_core::CachePadded;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub struct BareMetalTokenBucket {
     capacity: u64,
     refill_rate: u64,
-    tokens: AtomicU64,
-    last_updated: AtomicU64,
+    tokens: CachePadded<AtomicU64>,
+    last_updated: CachePadded<AtomicU64>,
 }
 
 impl BareMetalTokenBucket {
@@ -17,8 +18,8 @@ impl BareMetalTokenBucket {
         Self {
             capacity,
             refill_rate,
-            tokens: AtomicU64::new(capacity),
-            last_updated: AtomicU64::new(now),
+            tokens: CachePadded::new(AtomicU64::new(capacity)),
+            last_updated: CachePadded::new(AtomicU64::new(now)),
         }
     }
 
@@ -87,5 +88,16 @@ mod tests {
         let bucket = BareMetalTokenBucket::new(0, 1);
 
         assert!(!bucket.acquire(1));
+    }
+
+    #[test]
+    fn atomics_occupy_distinct_cache_lines() {
+        let bucket = BareMetalTokenBucket::new(10, 1);
+        let tokens_addr = (&bucket.tokens as *const CachePadded<AtomicU64>) as usize;
+        let updated_addr = (&bucket.last_updated as *const CachePadded<AtomicU64>) as usize;
+
+        assert_eq!(tokens_addr % 64, 0);
+        assert_eq!(updated_addr % 64, 0);
+        assert!(tokens_addr.abs_diff(updated_addr) >= 64);
     }
 }
